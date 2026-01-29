@@ -35,6 +35,11 @@ else ifeq ($(TARGET),basys3)
   BITSTREAM_DEVICE := artix7
   PARTNAME := xc7a35tcpg236-1
   OFL_BOARD := $(TARGET)
+else ifeq ($(TARGET),sonata)
+  DEVICE := xc7a50t_test
+  BITSTREAM_DEVICE := artix7
+  PARTNAME := xc7a50tcsg324-1
+  OFL_BOARD := $(TARGET)
 else
   $(error Unsupported board type)
 endif

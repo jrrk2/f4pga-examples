@@ -18,6 +18,8 @@ else ifeq ($(TARGET),zybo)
   SOURCES:=${current_dir}/counter_zynq.v
 else ifeq ($(TARGET),nexys_video)
   XDC := ${current_dir}/nexys_video.xdc
+else ifeq ($(TARGET),sonata)
+  XDC := ${current_dir}/sonata.xdc
 else ifeq ($(TARGET),basys3)
   XDC := ${current_dir}/basys3.xdc
 endif

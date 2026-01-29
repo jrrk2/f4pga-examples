@@ -1,0 +1,9 @@
+firmware
+firmware.hex
+progmem_sonata.v
+*.bin
+*.vcd
+*.uf2
+*~
+*.o
+*.elf

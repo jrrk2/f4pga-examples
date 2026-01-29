@@ -1,0 +1,8 @@
+set_io led[0] K6
+set_io led[1] L1
+set_io led[2] M1
+set_io led[3] K3
+set_io clk P15
+set_io tx C17
+set_io rx D18
+set_io nrst T5
