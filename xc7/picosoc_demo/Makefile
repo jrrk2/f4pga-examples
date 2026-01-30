@@ -49,7 +49,7 @@ ABI     := ilp32
 
 CFLAGS  := -Os -march=$(ARCH) -mabi=$(ABI)
 CFLAGS  += -ffreestanding -nostdlib
-CFLAGS  += -Wall -Wextra -Werror
+CFLAGS  += -Wall -Wextra -Werror -Wshadow -Wundef -Wconversion -Wsign-conversion
 CFLAGS  += -fno-builtin
 
 ASFLAGS  := -march=$(ARCH) -mabi=$(ABI)
@@ -58,6 +58,7 @@ LDFLAGS := -Wl,--build-id=none
 LDFLAGS += -Wl,-Bstatic
 LDFLAGS += -Wl,-T sections.lds
 LDFLAGS += -Wl,--strip-debug
+LDFLAGS += -Wl,-M=mapfile.txt
 
 # -----------------------------------------------------------------------------
 # Rules
@@ -71,6 +72,8 @@ firmware.bin: firmware.elf
 
 firmware.elf: start.o firmware.o
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ start.o firmware.o -lgcc
+
+# -----------------------------------------------------------------------------
 
 sim: $(TARGET)_tb.v $(TARGET).v picosoc_noflash.v picorv32.v progmem.v simpleuart.v rom_init.vh
 	iverilog -o $@ $(TARGET)_tb.v $(TARGET).v picosoc_noflash.v picorv32.v progmem.v simpleuart.v -v /home/Xilinx/Vivado/2017.2/data/verilog/src/unisims/BUFG.v /home/Xilinx/Vivado/2017.2/data/verilog/src/glbl.v 

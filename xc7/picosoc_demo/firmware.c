@@ -143,56 +143,6 @@ uint32_t xorshift32(uint32_t *state)
 	return x;
 }
 
-void cmd_memtest()
-{
-	int cyc_count = 5;
-	int stride = 256;
-	uint32_t state;
-
-	volatile uint32_t *base_word = (uint32_t *) 0;
-	volatile uint8_t *base_byte = (uint8_t *) 0;
-
-	print("Running memtest ");
-
-	// Walk in stride increments, word access
-	for (int i = 1; i <= cyc_count; i++) {
-		state = i;
-
-		for (unsigned word = 0; word < MEM_TOTAL / sizeof(int); word += stride) {
-			*(base_word + word) = xorshift32(&state);
-		}
-
-		state = i;
-
-		for (unsigned word = 0; word < MEM_TOTAL / sizeof(int); word += stride) {
-			if (*(base_word + word) != xorshift32(&state)) {
-				print(" ***FAILED WORD*** at ");
-				print_hex(4*word, 4);
-				print("\n");
-				return;
-			}
-		}
-
-		print(".");
-	}
-
-	// Byte access
-	for (int byte = 0; byte < 128; byte++) {
-		*(base_byte + byte) = (uint8_t) byte;
-	}
-
-	for (int byte = 0; byte < 128; byte++) {
-		if (*(base_byte + byte) != (uint8_t) byte) {
-			print(" ***FAILED BYTE*** at ");
-			print_hex(byte, 4);
-			print("\n");
-			return;
-		}
-	}
-
-	print(" passed\n");
-}
-
 // --------------------------------------------------------
 
 uint32_t cmd_benchmark(bool verbose, uint32_t *instns_p)
@@ -255,12 +205,160 @@ uint32_t cmd_benchmark(bool verbose, uint32_t *instns_p)
 
 // --------------------------------------------------------
 
+#define XMODEM_BASE 0x00000000
+#define SOH 0x01
+#define EOT 0x04
+#define ACK 0x06
+#define NAK 0x15
+#define CAN 0x18
+
+static int uart_getc(void)
+{
+  return getchar();
+}
+
+static void uart_putc(int c)
+{
+  putchar(c);
+}
+
+int xmodem_receive(uint32_t addr)
+{
+    uint8_t block = 1;
+    uint8_t buf[128];
+
+    uart_putc(NAK);
+
+    for (;;) {
+        int c = uart_getc();
+
+        if (c == SOH) {
+            uint8_t blk  = uart_getc();
+            uint8_t nblk = uart_getc();
+
+            if ((blk ^ nblk) != 0xFF || blk != block) {
+                uart_putc(NAK);
+                continue;
+            }
+
+            uint8_t sum = 0;
+            for (int i = 0; i < 128; i++) {
+                buf[i] = uart_getc();
+                sum += buf[i];
+            }
+
+            uint8_t rxsum = uart_getc();
+            if (sum != rxsum) {
+                uart_putc(NAK);
+                continue;
+            }
+
+            for (int i = 0; i < 128; i++) (*(uint8_t *)(addr++)) = buf[i];
+            block++;
+
+            uart_putc(ACK);
+        }
+        else if (c == EOT) {
+            uart_putc(ACK);
+            return 0;
+        }
+    }
+}
+
+// --------------------------------------------------------
+
 void cmd_echo()
 {
 	print("Return to menu by sending '!'\n\n");
 	char c;
 	while ((c = getchar()) != '!')
 		putchar(c);
+}
+
+// --------------------------------------------------------
+
+static inline uint32_t peek32(uint32_t addr)
+{
+    return *(volatile uint32_t *)addr;
+}
+
+static inline void poke32(uint32_t addr, uint32_t value)
+{
+    *(volatile uint32_t *)addr = value;
+}
+
+int32_t validhex(char c)
+{
+  int32_t v;
+  if (c >= '0' && c <= '9') v = c - '0';
+  else if (c >= 'A' && c <= 'F') v = c - 'A' + 10;
+  else if (c >= 'a' && c <= 'f') v = c - 'a' + 10;
+  else v = -1;
+  return v;
+}
+
+uint32_t hex32(const char *s)
+{
+    uint32_t v = 0;
+    int32_t ok = 0;
+    do {
+        char c = *s++;
+	ok = validhex(c);
+	if (ok >= 0)
+	  {
+	    v <<= 4;
+	    v |= ok;
+	  }
+    }
+    while (ok >= 0);
+    return v;
+}
+
+void monitor(void)
+{
+    char line[64];
+
+    print("\nROM monitor\n");
+
+    for (;;) {
+        putchar('>');
+	unsigned len = 0;
+	do {
+	  line[len++] = getchar();
+	  if (line[len-1] >= ' ') putchar(line[len-1]);
+	}
+	while (len < sizeof(line) && line[len-1] >= ' ');
+	line[len-1] = 0;
+	putchar('\n');
+	print(line);
+	putchar('\n');
+	
+        if (line[0] == 'R') {
+            uint32_t addr = hex32(line + 2);
+            uint32_t v = peek32(addr);
+            print_hex(addr, 8);
+            print(" = ");
+            print_hex(v, 8);
+            print("\n");
+        }
+        else if (line[0] == 'W') {
+            char *p = line + 2;
+            while (*p && *p != ' ') p++;
+            *p++ = 0;
+            uint32_t addr = hex32(line + 2);
+            uint32_t val  = hex32(p);
+            poke32(addr, val);
+            print("OK\n");
+        }
+        else if (line[0] == 'G') {
+            uint32_t addr = hex32(line + 2);
+            print("JUMP\n");
+            ((void (*)(void))addr)();
+        }
+        else {
+            print("?\n");
+        }
+    }
 }
 
 // --------------------------------------------------------
@@ -289,7 +387,6 @@ void main()
 	print(" KiB\n");
 	print("\n");
 
-	//cmd_memtest(); // test overwrites bss and data memory
 	print("\n");
 
 	print("\n");
@@ -302,7 +399,8 @@ void main()
 		print("\n");
 		print("   [9] Run simplistic benchmark\n");
 		print("   [0] Benchmark all configs\n");
-		print("   [M] Run Memtest\n");
+		print("   [m] Run Monitor\n");
+		print("   [X] Run Xmodem\n");
 		print("   [e] Echo UART\n");
 		print("\n");
 
@@ -319,8 +417,11 @@ void main()
 			case '9':
 				cmd_benchmark(true, 0);
 				break;
-			case 'M':
-				cmd_memtest();
+			case 'm':
+			        monitor();
+				break;
+			case 'X':
+				xmodem_receive(0);
 				break;
 			case 'e':
 				cmd_echo();

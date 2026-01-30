@@ -49,7 +49,7 @@ module picosoc_noflash (
 	output ser_tx,
 	input  ser_rx
 );
-	parameter integer MEM_WORDS = 256;
+	parameter integer MEM_WORDS = 4096;
 	parameter [31:0] STACKADDR = (4*MEM_WORDS);       // end of memory
 	parameter [31:0] PROGADDR_RESET = 32'h 0010_0000; // 1 MB into flash
 

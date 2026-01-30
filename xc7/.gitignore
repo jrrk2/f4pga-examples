@@ -1,6 +1,7 @@
 firmware
 firmware.hex
 progmem_sonata.v
+.f4cache
 *.bin
 *.vcd
 *.uf2
