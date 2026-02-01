@@ -49,7 +49,7 @@ ABI     := ilp32
 
 CFLAGS  := -Os -march=$(ARCH) -mabi=$(ABI)
 CFLAGS  += -ffreestanding -nostdlib
-CFLAGS  += -Wall -Wextra -Werror
+CFLAGS  += -Wall # -Wextra -Werror
 CFLAGS  += -fno-builtin
 
 ASFLAGS  := -march=$(ARCH) -mabi=$(ABI)

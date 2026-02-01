@@ -32,7 +32,10 @@ extern uint32_t sram;
 #define reg_leds (*(volatile uint32_t*)0x03000000)
 
 // --------------------------------------------------------
+// External variables from minimal.c (network stack)
+// --------------------------------------------------------
 
+extern uint32_t tftp_server_ip;  // TFTP server IP configuration
 
 // --------------------------------------------------------
 
@@ -222,49 +225,6 @@ static void uart_putc(int c)
   putchar(c);
 }
 
-int xmodem_receive(uint32_t addr)
-{
-    uint8_t block = 1;
-    uint8_t buf[128];
-
-    uart_putc(NAK);
-
-    for (;;) {
-        int c = uart_getc();
-
-        if (c == SOH) {
-            uint8_t blk  = uart_getc();
-            uint8_t nblk = uart_getc();
-
-            if ((blk ^ nblk) != 0xFF || blk != block) {
-                uart_putc(NAK);
-                continue;
-            }
-
-            uint8_t sum = 0;
-            for (int i = 0; i < 128; i++) {
-                buf[i] = uart_getc();
-                sum += buf[i];
-            }
-
-            uint8_t rxsum = uart_getc();
-            if (sum != rxsum) {
-                uart_putc(NAK);
-                continue;
-            }
-
-            for (int i = 0; i < 128; i++) (*(uint8_t *)(addr++)) = buf[i];
-            block++;
-
-            uart_putc(ACK);
-        }
-        else if (c == EOT) {
-            uart_putc(ACK);
-            return 0;
-        }
-    }
-}
-
 // --------------------------------------------------------
 
 void cmd_echo()
@@ -332,7 +292,7 @@ void monitor(void)
 	putchar('\n');
 	print(line);
 	putchar('\n');
-	
+
         if (line[0] == 'R') {
             uint32_t addr = hex32(line + 2);
             uint32_t v = peek32(addr);
@@ -362,8 +322,90 @@ void monitor(void)
 }
 
 // --------------------------------------------------------
+// Network Boot Functions
+// --------------------------------------------------------
+
+uint32_t read_ip_address(void)
+{
+    char line[20];
+    uint32_t octets[4];
+
+    print("Enter TFTP server IP (e.g. 192.168.1.169): ");
+
+    // Read IP address string
+    unsigned len = 0;
+    do {
+        line[len] = getchar();
+        if (line[len] >= ' ' && len < sizeof(line) - 1) {
+            putchar(line[len]);
+            len++;
+        }
+    } while (line[len-1] >= ' ');
+    line[len] = 0;
+    putchar('\n');
+
+    // Parse octets
+    const char *p = line;
+    for (int i = 0; i < 4; i++) {
+        octets[i] = 0;
+        while (*p >= '0' && *p <= '9') {
+            octets[i] = octets[i] * 10 + (*p - '0');
+            p++;
+        }
+        if (octets[i] > 255) {
+            print("Invalid octet: ");
+            print_dec(octets[i]);
+            print("\n");
+            return 0;
+        }
+        if (i < 3 && *p != '.') {
+            print("Invalid format (expected '.')\n");
+            return 0;
+        }
+        if (*p) p++;  // Skip '.'
+    }
+
+    // Confirm
+    print("TFTP Server: ");
+    print_dec(octets[0]); putchar('.');
+    print_dec(octets[1]); putchar('.');
+    print_dec(octets[2]); putchar('.');
+    print_dec(octets[3]); putchar('\n');
+
+    // Pack into uint32_t (big-endian network order)
+    return (octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3];
+}
 
 void main_eth();
+
+void cmd_network_boot(void)
+{
+    print("\n");
+    print("=== Network Boot (TFTP) ===\n");
+    print("\n");
+
+    // Get TFTP server IP
+    tftp_server_ip = read_ip_address();
+
+    if (tftp_server_ip == 0) {
+        print("Invalid IP address. Using default (192.168.1.169)\n");
+        tftp_server_ip = (192 << 24) | (168 << 16) | (1 << 8) | 169;
+    }
+
+    print("\nStarting network boot...\n");
+    print("Device will:\n");
+    print("  1. Initialize Ethernet\n");
+    print("  2. Get IP via DHCP\n");
+    print("  3. Download code via TFTP\n");
+    print("  4. Execute from RAM\n");
+    print("\n");
+
+    // Call the main network stack
+    main_eth();
+}
+
+// --------------------------------------------------------
+
 
 void main()
 {
@@ -402,8 +444,7 @@ void main()
 		print("   [9] Run simplistic benchmark\n");
 		print("   [0] Benchmark all configs\n");
 		print("   [m] Run Monitor\n");
-		print("   [X] Run Xmodem\n");
-		print("   [S] Run SPI Eth ID\n");
+		print("   [N] Network Boot (TFTP)\n");
 		print("   [e] Echo UART\n");
 		print("\n");
 
@@ -423,11 +464,9 @@ void main()
 			case 'm':
 			        monitor();
 				break;
-			case 'X':
-				xmodem_receive(0);
-				break;
-			case 'S':
-				main_eth();
+			case 'N':
+			case 'n':
+				cmd_network_boot();
 				break;
 			case 'e':
 				cmd_echo();
