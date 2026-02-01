@@ -363,6 +363,8 @@ void monitor(void)
 
 // --------------------------------------------------------
 
+void main_eth();
+
 void main()
 {
 	reg_leds = 31;
@@ -401,6 +403,7 @@ void main()
 		print("   [0] Benchmark all configs\n");
 		print("   [m] Run Monitor\n");
 		print("   [X] Run Xmodem\n");
+		print("   [S] Run SPI Eth ID\n");
 		print("   [e] Echo UART\n");
 		print("\n");
 
@@ -422,6 +425,9 @@ void main()
 				break;
 			case 'X':
 				xmodem_receive(0);
+				break;
+			case 'S':
+				main_eth();
 				break;
 			case 'e':
 				cmd_echo();

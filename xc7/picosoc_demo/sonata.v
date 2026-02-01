@@ -18,13 +18,20 @@
  */
 
 module top (
-    input clk,
-    input nrst,
+    input	 clk,
+    input	 nrst,
 
-    output tx,
-    input  rx,
+    output	 tx,
+    input	 rx,
 
-    input  [3:0] sw,
+
+    output	 eth_rst,
+    output	 eth_copi,
+    output	 eth_sclk,
+    input	 eth_cipo,
+    input	 eth_intr,
+    output	 eth_cs,
+	    
     output [3:0] led
 );
 
@@ -50,21 +57,39 @@ module top (
   reg  [31:0] iomem_rdata;
 
   reg  [31:0] gpio;
+  reg  [31:0] eth;
 
   assign led = gpio[3:0];
-
+  assign {eth_cs,eth_sclk,eth_copi,eth_rst} = eth[3:0];
+   
   always @(posedge clk_bufg) begin
     if (!resetn) begin
       gpio <= 0;
+      eth <= 0;
+      iomem_ready <= 0;
+      iomem_rdata <= 0;
     end else begin
       iomem_ready <= 0;
       if (iomem_valid && !iomem_ready && iomem_addr[31:24] == 8'h03) begin
         iomem_ready <= 1;
-        iomem_rdata <= {4{sw, gpio[3:0]}};
+        iomem_rdata <= {28'b0, gpio[3:0]};
         if (iomem_wstrb[0]) gpio[7:0] <= iomem_wdata[7:0];
         if (iomem_wstrb[1]) gpio[15:8] <= iomem_wdata[15:8];
         if (iomem_wstrb[2]) gpio[23:16] <= iomem_wdata[23:16];
         if (iomem_wstrb[3]) gpio[31:24] <= iomem_wdata[31:24];
+      end
+      else if (iomem_valid && !iomem_ready && iomem_addr[31:24] == 8'h04) begin
+        iomem_ready <= 1;
+        iomem_rdata <= {26'b0, eth_intr, eth_cipo, eth_cs, eth_sclk, eth_copi, eth_rst};
+        if (iomem_wstrb[0])
+	  begin
+	     $display("eth[5:0] = %6b", iomem_wdata[5:0]);
+	     eth[7:0] <= iomem_wdata[7:0];
+	  end;
+	 
+        if (iomem_wstrb[1]) eth[15:8] <= iomem_wdata[15:8];
+        if (iomem_wstrb[2]) eth[23:16] <= iomem_wdata[23:16];
+        if (iomem_wstrb[3]) eth[31:24] <= iomem_wdata[31:24];
       end
     end
   end

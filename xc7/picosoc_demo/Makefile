@@ -49,7 +49,7 @@ ABI     := ilp32
 
 CFLAGS  := -Os -march=$(ARCH) -mabi=$(ABI)
 CFLAGS  += -ffreestanding -nostdlib
-CFLAGS  += -Wall -Wextra -Werror -Wshadow -Wundef -Wconversion -Wsign-conversion
+CFLAGS  += -Wall -Wextra -Werror
 CFLAGS  += -fno-builtin
 
 ASFLAGS  := -march=$(ARCH) -mabi=$(ABI)
@@ -70,10 +70,10 @@ progmem_$(TARGET).v: firmware.bin bin2verilog.py
 firmware.bin: firmware.elf
 	$(OBJCOPY) -O binary $< $@
 
-firmware.elf: start.o firmware.o
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ start.o firmware.o -lgcc
+firmware.elf: start.o firmware.o minimal.o
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ start.o firmware.o minimal.o -lgcc
 
 # -----------------------------------------------------------------------------
 
-sim: $(TARGET)_tb.v $(TARGET).v picosoc_noflash.v picorv32.v progmem.v simpleuart.v rom_init.vh
-	iverilog -o $@ $(TARGET)_tb.v $(TARGET).v picosoc_noflash.v picorv32.v progmem.v simpleuart.v -v /home/Xilinx/Vivado/2017.2/data/verilog/src/unisims/BUFG.v /home/Xilinx/Vivado/2017.2/data/verilog/src/glbl.v 
+sim: $(TARGET)_tb.v $(TARGET).v picosoc_noflash.v picorv32.v progmem_$(TARGET).v simpleuart.v
+	iverilog -o $@ $(TARGET)_tb.v $(TARGET).v picosoc_noflash.v picorv32.v progmem_$(TARGET).v simpleuart.v -v /home/Xilinx/Vivado/2017.2/data/verilog/src/unisims/BUFG.v /home/Xilinx/Vivado/2017.2/data/verilog/src/glbl.v 

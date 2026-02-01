@@ -2,6 +2,12 @@ set_io led[0] K6
 set_io led[1] L1
 set_io led[2] M1
 set_io led[3] K3
+set_io eth_rst J5
+set_io eth_copi D5
+set_io eth_sclk E3
+set_io eth_cipo D4
+set_io eth_intr H6
+set_io eth_cs H5
 set_io clk P15
 set_io tx C17
 set_io rx D18
